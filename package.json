@@ -1,6 +1,6 @@
 {
   "name": "workpane",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Self-hosted visual workspace for people and agents",
   "scripts": {
     "test": "node scripts/patch-openui.mjs && node --test --test-concurrency=4 test/*.test.js",
