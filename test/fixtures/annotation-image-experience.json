@@ -1,0 +1,8 @@
+{
+  "program": "root = Col([work])\nwork = Col([Title(\"Rain garden plan\", \"md\"), AssetImage(\"00000000-0000-4000-8000-000000000001\", \"Rain garden planting sketch\", 1.6)])",
+  "assets": ["00000000-0000-4000-8000-000000000001"],
+  "actions": [],
+  "sources": [],
+  "calculations": [],
+  "stateSchema": { "version": 1, "fields": [] }
+}

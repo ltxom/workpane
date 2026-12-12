@@ -32,3 +32,22 @@
   color-scheme: light dark;
   background: var(--canvas);
 }
+
+.markdown-review-image {
+  display: block;
+  width: fit-content;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+.markdown-review-image[role='button'] {
+  cursor: pointer;
+}
+.markdown-review-image[data-has-notes] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-review-picking] [data-markdown-review-block] {
+  border-radius: 4px;
+  user-select: none;
+}

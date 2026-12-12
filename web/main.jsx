@@ -551,13 +551,6 @@ function Pane({
                         {t('main.comment-on-selection')}
                       </ShellMenuItem>
                     )}
-                    {review.available && review.canPick && (
-                      <ShellMenuItem icon={TextSelect} onClick={() => run(review.togglePick)}>
-                        {review.pick
-                          ? t('main.unselect-control')
-                          : t('main.select-control-comment')}
-                      </ShellMenuItem>
-                    )}
                     {!showSource && ['markdown', 'text'].includes(data.kind) && (
                       <ShellMenuItem icon={TextSelect} onClick={() => run(publishTextSelection)}>
                         {selectionSaved
@@ -608,6 +601,17 @@ function Pane({
           )}
           {review.available && (
             <div className="pane-review-tools">
+              {review.canPick && (
+                <IconAction
+                  icon={TextSelect}
+                  label={t('main.select-control-comment')}
+                  title={
+                    review.pick ? t('main.unselect-control') : t('main.select-control-comment')
+                  }
+                  aria-pressed={review.pick}
+                  onClick={review.togglePick}
+                />
+              )}
               <IconAction
                 icon={MessagesSquare}
                 label={t('inline-review.inline-comments')}
@@ -635,12 +639,21 @@ function Pane({
           />
         </div>
       </header>
-      <div className="pane-body" ref={paneBody} aria-busy={opening || undefined}>
-        {review.pick && (
-          <span className="pane-review-prompt" role="status">
-            {t('main.click-on-a-control-with-a-contour')}
-          </span>
-        )}
+      {review.pick && review.available && (
+        <span className="pane-review-prompt" role="status">
+          {t(
+            data?.kind === 'markdown'
+              ? 'main.pick-markdown-area'
+              : 'main.click-on-a-control-with-a-contour',
+          )}
+        </span>
+      )}
+      <div
+        className="pane-body"
+        ref={paneBody}
+        aria-busy={opening || undefined}
+        data-review-picking={(review.pick && review.available) || undefined}
+      >
         {feedback && (
           <span className="pane-feedback" role="status">
             {feedback}
@@ -685,6 +698,7 @@ function Pane({
               markup={data.markup}
               embeds={data.embeds}
               navigate={navigateContent}
+              review={review.available ? review : null}
             />
           ) : data.kind === 'html' ? (
             <div className="blank">

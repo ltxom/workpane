@@ -1,3 +1,15 @@
+export function markdownImageMatchesRevision(row, revisionId) {
+  return row.reference.revisionId === revisionId || !row.anchor.anchorId.includes('.')
+}
+
+function limitQuoteEnd(text, start, end) {
+  const boundary = start + 1200
+  if (end <= boundary) {
+    return end
+  }
+  return /[\uD800-\uDBFF]/u.test(text[boundary - 1]) ? boundary - 1 : boundary
+}
+
 // Shared DOM logic used by Markdown and by the hashed rich document runtime.
 export function reviewAnchors(root) {
   const document = root.ownerDocument
@@ -44,7 +56,14 @@ export function reviewAnchors(root) {
     ) {
       return null
     }
-    const range = selection.getRangeAt(0)
+    return captureRange(selection.getRangeAt(0))
+  }
+  function captureBlock(block) {
+    const range = document.createRange()
+    range.selectNodeContents(block)
+    return captureRange(range, true)
+  }
+  function captureRange(range, truncate = false) {
     const { text, map } = index()
     function first(test) {
       let low = 0
@@ -66,6 +85,9 @@ export function reviewAnchors(root) {
     }
     while (end > start && text[end - 1] === ' ') {
       end--
+    }
+    if (truncate) {
+      end = limitQuoteEnd(text, start, end)
     }
     const quote = text.slice(start, end)
     if (!quote || quote.length > 1200) {
@@ -273,5 +295,5 @@ export function reviewAnchors(root) {
     setTimeout(() => node.classList.remove('wp-review-target'), 1800)
     return true
   }
-  return { capture, object, paint, clear, jump, activate }
+  return { capture, captureBlock, object, paint, clear, jump, activate }
 }

@@ -41,6 +41,8 @@ jobs:
         run: npm run test:scenarios
       - if: matrix.browser == 'webkit'
         run: EXPERIENCE_BROWSER=webkit node test/e2e/experience-calculation-input-ui.mjs
+      - if: matrix.browser == 'webkit'
+        run: WORKPANE_INTERACTION_BROWSER=webkit node --test --test-name-pattern='Annotation picking' test/interaction-vnext.test.js
   release-smoke:
     runs-on: ubuntu-latest
     steps:

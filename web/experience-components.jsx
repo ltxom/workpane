@@ -214,7 +214,11 @@ function AssetImage({ props, statementId }) {
   const asset = resolveAsset?.(props.assetId)
   // Only the host resolves authorized resources; the program cannot supply a URL.
   return (
-    <figure className="experience-asset" data-experience-id={statementId}>
+    <figure
+      className="experience-asset"
+      data-experience-id={statementId}
+      data-experience-image-label={props.alt?.trim().slice(0, 160)}
+    >
       {asset?.url ? (
         <img
           src={asset.url}

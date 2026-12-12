@@ -176,7 +176,9 @@ function decorate(Component, name) {
           ) {
             event.preventDefault()
             event.stopPropagation()
-            host.review.receive('object', { kind: 'object', anchorId, label })
+            const imageLabel = event.target.closest('[data-experience-image-label]')?.dataset
+              .experienceImageLabel
+            host.review.receive('object', { kind: 'object', anchorId, label: imageLabel || label })
           }
         }}
       >

@@ -1394,15 +1394,18 @@ dialog p {
   white-space: pre-wrap;
 }
 .pane-review-prompt {
-  position: absolute;
-  z-index: 3;
-  pointer-events: none;
-  top: 6px;
-  right: 8px;
-  border: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
   background: var(--surface);
-  color: var(--text);
+  color: var(--muted);
   font-size: 0.82rem;
-  border-radius: 5px;
-  padding: 4px 8px;
+  padding: 4px 10px;
+}
+
+[data-review-picking] :is([data-markdown-review-block], .markdown-review-image[role='button']),
+[data-review-picking]
+  .experience-anchor[data-experience-anchor]:not(:has([data-experience-anchor], .experience-asset)),
+[data-review-picking] .experience-anchor[data-experience-anchor] .experience-asset {
+  outline: 1px dashed var(--accent-ink);
+  outline-offset: 2px;
+  cursor: crosshair;
 }

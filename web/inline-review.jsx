@@ -3,9 +3,11 @@ import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from
 import { Check, CornerUpLeft, MessageSquarePlus, MoreHorizontal, RotateCcw } from 'lucide-react'
 import { DictationField } from './dictation.jsx'
 import { IconAction, MobilePanel, Sections } from './mobile-ui.jsx'
-import { reviewAnchors } from '../src/review-anchors.js'
+import { markdownImageMatchesRevision, reviewAnchors } from '../src/review-anchors.js'
 
 const empty = []
+const MARKDOWN_REVIEW_BLOCKS =
+  'p,h1,h2,h3,h4,h5,h6,li:not(:has(p)),td,th,pre,blockquote:not(:has(p))'
 const anchorText = (anchor) =>
   anchor.kind === 'text'
     ? anchor.quote
@@ -13,6 +15,41 @@ const anchorText = (anchor) =>
       ? anchor.label
       : t('inline-review.page-wide-feedback')
 const reviewPath = (path, params) => '/api/reviews' + path + '?' + new URLSearchParams(params)
+function experienceReviewImage(target, label) {
+  const matches = Array.from(
+    target?.querySelectorAll('[data-experience-image-label]') ?? [],
+  ).filter(
+    (image) =>
+      image.closest('[data-experience-anchor]') === target &&
+      image.dataset.experienceImageLabel === label,
+  )
+  return matches.length === 1 ? matches[0] : null
+}
+function revealReviewTarget(target, body) {
+  for (let panel = target.parentElement; panel && panel !== body; panel = panel.parentElement) {
+    if (panel.tagName === 'DETAILS') {
+      panel.open = true
+    }
+  }
+  target.scrollIntoView({ block: 'nearest' })
+  const control =
+    target.closest('.markdown-review-image[role="button"]') || target.querySelector('button')
+  control?.focus({ preventScroll: true })
+}
+function hasMarkdownReviewText(block) {
+  if (!block.querySelector('[data-wp-asset]')) {
+    return Boolean(block.textContent.trim())
+  }
+  const copy = block.cloneNode(true)
+  copy.querySelectorAll('[data-wp-asset]').forEach((embed) => embed.remove())
+  return Boolean(copy.textContent.trim())
+}
+function isReviewActivation(event, target) {
+  if (event.type === 'keydown') {
+    return event.target === target && ['Enter', ' '].includes(event.key)
+  }
+  return event.button === 0 && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+}
 export function useInlineReview({ data, paneBody, api, available }) {
   const [rows, setRows] = useState(empty)
   const [openCount, setOpenCount] = useState(0)
@@ -33,6 +70,7 @@ export function useInlineReview({ data, paneBody, api, available }) {
   const markdown = useRef(null)
   const last = useRef(0)
   const composition = data?.kind === 'experience'
+  const isMarkdown = data?.kind === 'markdown'
   const rich = data?.renderMode === 'rich'
   const workspaceId = data?.workspaceId
   const contentId = data?.id
@@ -108,7 +146,9 @@ export function useInlineReview({ data, paneBody, api, available }) {
     }
     root.addEventListener('click', openMark)
     root.addEventListener('keydown', openMark)
-    document.addEventListener('selectionchange', listen)
+    if (!isMarkdown) {
+      document.addEventListener('selectionchange', listen)
+    }
     return () => {
       clearTimeout(timer)
       document.removeEventListener('selectionchange', listen)
@@ -117,14 +157,23 @@ export function useInlineReview({ data, paneBody, api, available }) {
       helper.clear()
       markdown.current = null
     }
-  }, [available, rich, composition, revisionId, paneBody, activate])
+  }, [available, rich, composition, isMarkdown, revisionId, paneBody, activate])
   function objectTarget(row) {
     if (row.anchor.kind !== 'object') {
       return null
     }
-    const target = paneBody.current?.querySelector(
-      '[data-experience-anchor="' + CSS.escape(row.anchor.anchorId) + '"]',
-    )
+    const id = CSS.escape(row.anchor.anchorId)
+    if (isMarkdown) {
+      if (!markdownImageMatchesRevision(row, revisionId)) {
+        return null
+      }
+      return paneBody.current?.querySelector('[data-markdown-image-anchor="' + id + '"]')
+    }
+    const target = paneBody.current?.querySelector('[data-experience-anchor="' + id + '"]')
+    const image = experienceReviewImage(target, row.anchor.label)
+    if (image) {
+      return image
+    }
     return target &&
       (row.reference.revisionId === revisionId ||
         target.dataset.experienceLabel === row.anchor.label)
@@ -151,10 +200,23 @@ export function useInlineReview({ data, paneBody, api, available }) {
       )
     } else if (markdown.current) {
       setLocations(
-        Object.fromEntries(markdown.current.paint(items).map((item) => [item.id, item.located])),
+        Object.fromEntries([
+          ...markdown.current
+            .paint(items.filter((item) => item.anchor.kind !== 'object'))
+            .map((item) => [item.id, item.located]),
+          ...rows
+            .filter((row) => row.anchor.kind === 'object')
+            .map((row) => [row.id, Boolean(objectTarget(row))]),
+        ]),
       )
     }
   }, [available, rich, composition, paneBody, rows, tell, revisionId])
+  const openAnchor = useCallback((value) => {
+    setPick(false)
+    setOpenIds([])
+    setAnchor(value)
+    setOpen(true)
+  }, [])
   const receive = useCallback(
     (kind, value) => {
       if (kind === 'selection' && value === null) {
@@ -188,9 +250,7 @@ export function useInlineReview({ data, paneBody, api, available }) {
         typeof value.label === 'string' &&
         value.label.length <= 160
       ) {
-        setPick(false)
-        setAnchor(value)
-        setOpen(true)
+        openAnchor(value)
       }
       if (kind === 'locations' && Array.isArray(value) && value.length <= 100) {
         setLocations(
@@ -205,8 +265,67 @@ export function useInlineReview({ data, paneBody, api, available }) {
         setError(t('inline-review.this-comment-cannot-be-reliably-located-in'))
       }
     },
-    [activate],
+    [activate, openAnchor],
   )
+  useEffect(() => {
+    if (!available || !isMarkdown) {
+      return
+    }
+    const body = paneBody.current
+    const root = body?.querySelector('article.document')
+    if (!root) {
+      return
+    }
+    const blocks = pick
+      ? Array.from(root.querySelectorAll(MARKDOWN_REVIEW_BLOCKS)).filter(hasMarkdownReviewText)
+      : []
+    for (const block of blocks) {
+      block.tabIndex = 0
+      block.setAttribute('data-markdown-review-block', '')
+    }
+
+    function handlePick(event) {
+      const image = event.target.closest('.markdown-review-image[role="button"]')
+      const block =
+        pick &&
+        !event.target.closest('[data-wp-asset]') &&
+        event.target.closest('[data-markdown-review-block]')
+      const target = image || block
+      if (!target || !isReviewActivation(event, target)) {
+        return
+      }
+      const textAnchor = !image && markdown.current?.captureBlock(block)
+      if (!image && !textAnchor) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      if (textAnchor) {
+        openAnchor(textAnchor)
+      } else if (pick) {
+        const node = image.querySelector('[data-markdown-image-anchor]')
+        openAnchor({
+          kind: 'object',
+          anchorId: node.dataset.markdownImageAnchor,
+          label: node.alt.slice(0, 160),
+        })
+      } else {
+        activate(image.dataset.markdownReviewNotes.split(' ').filter(Boolean))
+      }
+    }
+
+    // Handle this before ordinary link navigation and existing text mark activation.
+    root.addEventListener('click', handlePick, true)
+    root.addEventListener('keydown', handlePick, true)
+    return () => {
+      root.removeEventListener('click', handlePick, true)
+      root.removeEventListener('keydown', handlePick, true)
+      for (const block of blocks) {
+        block.removeAttribute('tabindex')
+        block.removeAttribute('data-markdown-review-block')
+      }
+    }
+  }, [available, isMarkdown, paneBody, pick, revisionId, openAnchor, activate])
   function start(kind) {
     if (pick) {
       tell('pick', false)
@@ -217,27 +336,23 @@ export function useInlineReview({ data, paneBody, api, available }) {
     setOpen(true)
   }
   function togglePick() {
+    if (!pick) {
+      setOpen(false)
+    }
     setPick(!pick)
     tell('pick', !pick)
   }
   function locate(row) {
+    if (isMarkdown && row.anchor.kind !== 'page') {
+      setOpen(false)
+    }
     requestAnimationFrame(() => {
       if (rich) {
         tell('jump', row.anchor)
-      } else if (composition && row.anchor.kind === 'object') {
+      } else if ((composition || isMarkdown) && row.anchor.kind === 'object') {
         const target = objectTarget(row)
         if (target) {
-          for (
-            let panel = target.parentElement;
-            panel && panel !== paneBody.current;
-            panel = panel.parentElement
-          ) {
-            if (panel.tagName === 'DETAILS') {
-              panel.open = true
-            }
-          }
-          target.scrollIntoView({ block: 'nearest' })
-          target.querySelector('button')?.focus({ preventScroll: true })
+          revealReviewTarget(target, paneBody.current)
         } else {
           setError(t('inline-review.this-comment-cannot-be-reliably-located-in'))
         }
@@ -265,7 +380,7 @@ export function useInlineReview({ data, paneBody, api, available }) {
   return {
     available,
     rich,
-    canPick: rich || composition,
+    canPick: rich || composition || isMarkdown,
     openCount,
     openIds,
     setOpenIds,

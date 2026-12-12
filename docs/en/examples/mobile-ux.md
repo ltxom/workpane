@@ -12,4 +12,4 @@ Open two panes, choose different documents and reload. Verify the pane reference
 
 ## Inline review
 
-Select a passage in a document, add a comment, then close the panel. Reopen the thread from its saved highlight. Repeat with a named control in an Experience.
+In a Markdown pane, choose **Select area to annotate**, tap a text block or image, and add a comment. Reopen it from the saved highlight. Repeat with an outlined Experience object. Select the same toolbar button again to cancel pick mode.

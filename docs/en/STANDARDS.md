@@ -130,7 +130,7 @@ Record scope, stable content and revision, applicable standards and what still n
 
 ## Inline review and selection
 
-Anchor prose comments to the selected text and revision. Anchor control review to stable Experience object IDs. Show when an anchor can no longer be located confidently. Keep saved marks visible when the review panel is closed.
+Use the pane toolbar to pick a Markdown text area, an embedded image or an Experience object. Select the same button again to cancel. Anchor prose to its text and revision, and Experience objects to stable statement IDs. A repeated Markdown embed can only be located in its original revision. Show when an anchor can no longer be located confidently. Keep saved marks visible when the review panel is closed.
 
 <!-- topic: runtime -->
 
