@@ -2,7 +2,7 @@ import { t } from './i18n.js'
 import { useEffect, useState } from 'react'
 import { Download } from 'lucide-react'
 
-const standaloneMode = () =>
+export const standaloneMode = () =>
   window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
 
 export function useInstall() {

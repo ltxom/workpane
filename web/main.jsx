@@ -1,3 +1,4 @@
+import { startSession, useReadingPosition } from './session-restore.js'
 import { LoadingPlaceholder } from './loading-feedback.jsx'
 import {
   appHref,
@@ -218,6 +219,8 @@ function EmptyPaneContent({ loading, kind }) {
 }
 
 function Pane({
+  session,
+  initialOffset,
   workspaceId,
   workspaceTitle,
   goBack,
@@ -261,6 +264,15 @@ function Pane({
   const data = id && displayed?.workspaceId === workspaceId ? displayed : null
   const opening = !error && (loading || workspacePending)
   const visited = useRef(null)
+  const saveScroll = useCallback((top) => session.scroll(index, top), [session, index])
+  useReadingPosition({
+    body: paneBody,
+    offset: initialOffset,
+    visible: !hidden && !suspended && !showSource,
+    ready: Boolean(id && data?.id === id && !opening && !error),
+    reference,
+    save: saveScroll,
+  })
   function reveal(next, message = '') {
     clearTimeout(frameLoad.current?.timer)
     frameLoad.current = null
@@ -272,7 +284,9 @@ function Pane({
     setBodyCopy('idle')
     setShowSource(false)
     setSelectionSaved(false)
-    paneBody.current?.scrollTo(0, 0)
+    if (next?.id !== data?.id) {
+      paneBody.current?.scrollTo(0, 0)
+    }
   }
   useLayoutEffect(() => {
     const controller = new AbortController()
@@ -664,6 +678,9 @@ function Pane({
           {trashed ? (
             <div className="blank" role="status">
               <p>{t('main.this-item-is-in-the-trash')}</p>
+              <Button label={t('main.select-other-contents')} onClick={() => openLibrary(index)}>
+                {t('main.select-other-contents')}
+              </Button>
               <Button label={t('main.restore-this-content')} onClick={() => restore(id)}>
                 {t('main.restore-this-content')}
               </Button>
@@ -743,6 +760,8 @@ function Pane({
 }
 
 function App({
+  session,
+  resumed,
   entryPath,
   entrySearch = '',
   directory = false,
@@ -855,12 +874,18 @@ function App({
   const [archivedWorkspaces, setArchivedWorkspaces] = useState(false)
   const [changingWorkspaceStatus, setChangingWorkspaceStatus] = useState(false)
   const [hasNext, setHasNext] = useState(false)
-  const [layout, setLayout] = useState(() => getLayout(initialId || '', deepLink, startsInCatalog))
-  const [awaitingFirstSelection, setAwaitingFirstSelection] = useState(startsInCatalog && !deepLink)
-  const [active, setActive] = useState(() => (layout.split && layout.active === 1 ? 1 : 0))
-  const [max, setMax] = useState(null)
-  const [drawer, setDrawer] = useState(startsInCatalog)
-  const [sidebar, setSidebar] = useState(true)
+  const [layout, setLayout] = useState(
+    () => resumed?.layout ?? getLayout(initialId || '', deepLink, startsInCatalog),
+  )
+  const [awaitingFirstSelection, setAwaitingFirstSelection] = useState(
+    resumed?.awaitingFirstSelection ?? (startsInCatalog && !deepLink),
+  )
+  const [active, setActive] = useState(() =>
+    layout.split && (resumed?.active ?? layout.active) === 1 ? 1 : 0,
+  )
+  const [max, setMax] = useState(resumed?.max ?? null)
+  const [drawer, setDrawer] = useState(startsInCatalog || awaitingFirstSelection)
+  const [sidebar, setSidebar] = useState(resumed?.sidebar ?? true)
   const [fileBrowserAvailable, setFileBrowserAvailable] = useState(false)
   const [taskPortalAvailable, setTaskPortalAvailable] = useState(null)
   useEffect(() => {
@@ -883,7 +908,8 @@ function App({
     refresh,
     api,
   )
-  const paneSpaces = [firstSpace, spaceIds[1] === spaceIds[0] ? firstSpace : secondSpace]
+  const rightSpace = spaceIds[1] === spaceIds[0] ? firstSpace : secondSpace
+  const paneSpaces = [firstSpace, rightSpace]
   const workspaceId = spaceIds[active]
   const workspace = paneSpaces[active]?.data
   const libraryWorkspaceId = browsedWorkspaceId ?? workspaceId
@@ -1040,7 +1066,7 @@ function App({
         if (pane || (index === 0 ? awaitingFirstSelection : !previous.split)) {
           return pane
         }
-        const space = paneSpaces[index].data
+        const space = [firstSpace.data, rightSpace.data][index]
         if (!space || space.id !== (previous.spaces[index] || layoutId)) {
           return pane
         }
@@ -1056,11 +1082,26 @@ function App({
     })
   }, [
     firstSpace.data,
-    secondSpace.data,
+    rightSpace.data,
     layout.spaces,
     layout.split,
     layout.panes,
     layoutId,
+    awaitingFirstSelection,
+  ])
+  useLayoutEffect(() => {
+    if (layoutId && !directory && !suspended) {
+      session.remember({ id: layoutId, layout, active, max, sidebar, awaitingFirstSelection })
+    }
+  }, [
+    session,
+    layoutId,
+    layout,
+    active,
+    max,
+    sidebar,
+    directory,
+    suspended,
     awaitingFirstSelection,
   ])
   useEffect(() => {
@@ -1737,6 +1778,8 @@ function App({
                       </div>
                     )}
                     <Pane
+                      session={session}
+                      initialOffset={resumed?.offsets[index] ?? 0}
                       workspaceId={spaceIds[index]}
                       workspacePending={Boolean(
                         spaceIds[index] && !paneSpaces[index].error && !paneSpaces[index].data,
@@ -1895,8 +1938,19 @@ const readRoute = () => ({
   search: appLocation().search,
   restore: history.state?.workpaneReturn,
 })
+function resumeForRoute(bench, route, entry) {
+  if (!bench || route.path !== '/w/' + bench.id) {
+    return null
+  }
+  return route === entry || !route.search ? bench : null
+}
+
 function CoreRouter() {
+  const [session] = useState(startSession)
+  const resume = useRef(session.initial)
+  useEffect(() => session.listen(), [session])
   const [route, setRoute] = useState(readRoute)
+  const entry = useRef(route)
   const lastPath = useRef(route.path)
   const mounted = useRef(null)
   const homeVisited = useRef(false)
@@ -1919,8 +1973,11 @@ function CoreRouter() {
       mounted.current.path !== route.path ||
       (route.search && mounted.current.search !== route.search))
   ) {
-    mounted.current = { path: route.path, search: route.search, key: crypto.randomUUID() }
+    const resumed = resumeForRoute(resume.current, route, entry.current)
+    mounted.current = { path: route.path, search: route.search, key: crypto.randomUUID(), resumed }
+    resume.current = null
   }
+  useLayoutEffect(() => session.flush(), [session, route])
   const navigate = useCallback((path, link) => {
     if (mounted.current?.path === appLocation().pathname) {
       mounted.current.search = appLocation().search
@@ -2003,7 +2060,8 @@ function CoreRouter() {
         return
       }
       event.preventDefault()
-      const previousWorkspace = mounted.current
+      const previousWorkspace =
+        mounted.current || (resume.current && { path: '/w/' + resume.current.id, search: '' })
       // The tab resumes the workbench. Home's catalog link opens its sidebar.
       if (
         url.pathname === '/workspaces' &&
@@ -2065,6 +2123,8 @@ function CoreRouter() {
       {mounted.current && (
         <div hidden={!workspaceTab}>
           <App
+            session={session}
+            resumed={mounted.current.resumed}
             key={mounted.current.key}
             entryPath={mounted.current.path}
             entrySearch={mounted.current.search}

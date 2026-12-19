@@ -1,6 +1,7 @@
 import { LoadingPlaceholder } from './loading-feedback.jsx'
 import { palettes } from './appearance.js'
-import { appRequest } from './browser-runtime.js'
+import { chooseStartup, startupMode } from './session-restore.js'
+import { appRequest, galleryMode } from './browser-runtime.js'
 import { chooseLanguage, languages, locale, t } from './i18n.js'
 import { useEffect, useState } from 'react'
 import { Bell, Check, Languages, Monitor, Moon, Palette, Sun } from 'lucide-react'
@@ -32,6 +33,38 @@ function DisplayMode({ appearance }) {
         onChange={(value) => appearance.choose('mode', value)}
       />
     </div>
+  )
+}
+
+function StartupOptions() {
+  const [mode, setMode] = useState(startupMode)
+  const [error, setError] = useState(false)
+  const label = t('settings.startup')
+  function handleChange(value) {
+    const saved = chooseStartup(value)
+    setError(!saved)
+    if (saved) {
+      setMode(value)
+    }
+  }
+  return (
+    <section
+      className="settings-group display-mode startup-options"
+      aria-labelledby="startup-heading"
+    >
+      <h2 id="startup-heading">{label}</h2>
+      <Sections
+        label={label}
+        items={[
+          ['resume', t('settings.resume')],
+          ['home', t('global-home.home')],
+        ]}
+        value={mode}
+        onChange={handleChange}
+      />
+      <p>{t('settings.startup-help')}</p>
+      {error && <p role="alert">{t('settings.startup-error')}</p>}
+    </section>
   )
 }
 
@@ -128,6 +161,7 @@ export function SettingsPage({ appearance, worker, workerError }) {
             </div>
           </fieldset>
         </section>
+        {!galleryMode && <StartupOptions />}
         {tasks !== false && (
           <section className="settings-group" aria-labelledby="notifications-heading">
             <h2 id="notifications-heading">

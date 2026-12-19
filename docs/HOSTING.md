@@ -97,3 +97,9 @@ Local HTTP browser reads trust processes on the host. The MCP operator token giv
 Compose forwards the allowed root, scoped grants and dictation settings listed in its app environment. Use a Compose override to bind only approved directories read-only inside the app. Use paths as seen from the container. Dictation requires your chosen executable to be present in a derived app image. The isolated preview keeps its separate networkless configuration and receives neither the data volume nor file-root mounts.
 
 The direct Node command is a development option. For isolated preview use Compose, or deploy the same worker with an equivalent independent sandbox, no network, and a shared Unix socket. `WORKPANE_ENV_FILE` selects the configuration used by `npm start`; with no override it reads the XDG Workpane configuration directory. Standard Linux Compose is the tested production path. Other hosts and container engines require separate verification. See [Backup and restore](BACKUP.md).
+
+## Installed app startup
+
+By default, opening Workpane from the home screen resumes the last tab on that device. Choose **Settings → On launch → Home** to start at Home instead. Explicit links open their targets. Reloading keeps the current session.
+
+The browser stores navigation references, pane layout, back history and reading offsets locally. They do not sync between devices. Clearing site data removes them. Save edits before leaving. Unsaved input and transient controls are outside the snapshot.
