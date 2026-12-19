@@ -1,3 +1,4 @@
+import { checkSessionRestore } from './support/session-restore.js'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
@@ -208,3 +209,11 @@ test('Annotation picking preserves Markdown images and names nested Experience i
 test('Annotation picking locates the selected occurrence of a repeated Markdown image', async (t) => {
   await checkRepeatImageAnchors(await lab(t))
 })
+
+test(
+  'Installed cold start preserves independent panes and respects explicit links and startup settings',
+  { timeout: 45000 },
+  async (t) => {
+    await checkSessionRestore(await lab(t))
+  },
+)

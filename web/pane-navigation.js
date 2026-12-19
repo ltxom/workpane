@@ -4,7 +4,7 @@
 /** @typedef {{workspaceId: WorkspaceId, reference: PaneReference | null}} TrailEntry */
 /** @typedef {{panes: (PaneReference | null)[], spaces: WorkspaceId[], trails: TrailEntry[][]}} PaneState */
 
-const PANE_HISTORY_LIMIT = 40
+export const PANE_HISTORY_LIMIT = 40
 
 /**
  * @template {PaneState} Layout

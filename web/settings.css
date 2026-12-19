@@ -159,3 +159,11 @@
   border: 1px solid var(--line);
   border-radius: 0.5rem;
 }
+.startup-options .mobile-sections {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.startup-options p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
